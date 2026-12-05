@@ -1,1 +1,961 @@
+name: Build Shizan play APK
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Tulis proyek Shizan play
+        run: |
+          mkdir -p $(dirname build.gradle)
+          cat > build.gradle <<'__END_OF_FILE__'
+          plugins {
+              id 'com.android.application' version '8.5.2'
+          }
 
+          android {
+              namespace 'com.shizan.foxplayer'
+              compileSdk 34
+
+              defaultConfig {
+                  applicationId 'com.shizan.foxplayer'
+                  minSdk 24
+                  targetSdk 33
+                  versionCode 1
+                  versionName '1.0'
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_1_8
+                  targetCompatibility JavaVersion.VERSION_1_8
+              }
+          }
+          __END_OF_FILE__
+
+          mkdir -p $(dirname settings.gradle)
+          cat > settings.gradle <<'__END_OF_FILE__'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "ShizanPlay"
+          __END_OF_FILE__
+
+          mkdir -p $(dirname gradle.properties)
+          cat > gradle.properties <<'__END_OF_FILE__'
+          org.gradle.jvmargs=-Xmx2g
+          android.useAndroidX=false
+          __END_OF_FILE__
+
+          mkdir -p $(dirname src/main/AndroidManifest.xml)
+          cat > src/main/AndroidManifest.xml <<'__END_OF_FILE__'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.WAKE_LOCK" />
+              <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+              <uses-permission
+                  android:name="android.permission.READ_EXTERNAL_STORAGE"
+                  android:maxSdkVersion="32" />
+
+              <application
+                  android:allowBackup="false"
+                  android:label="Shizan play"
+                  android:icon="@mipmap/ic_launcher"
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+
+                  <service
+                      android:name=".FloatService"
+                      android:exported="false"
+                      android:foregroundServiceType="mediaPlayback" />
+              </application>
+          </manifest>
+          __END_OF_FILE__
+
+          mkdir -p $(dirname src/main/res/mipmap-anydpi/ic_launcher.xml)
+          cat > src/main/res/mipmap-anydpi/ic_launcher.xml <<'__END_OF_FILE__'
+          <?xml version="1.0" encoding="utf-8"?>
+          <bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+              android:src="@drawable/shizan_icon" />
+          __END_OF_FILE__
+
+          mkdir -p $(dirname src/main/res/mipmap-anydpi-v26/ic_launcher.xml)
+          cat > src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'__END_OF_FILE__'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@drawable/shizan_icon" />
+              <foreground android:drawable="@android:color/transparent" />
+          </adaptive-icon>
+          __END_OF_FILE__
+
+          mkdir -p $(dirname src/main/java/com/shizan/foxplayer/MainActivity.java)
+          cat > src/main/java/com/shizan/foxplayer/MainActivity.java <<'__END_OF_FILE__'
+          package com.shizan.foxplayer;
+
+          import android.Manifest;
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.content.pm.PackageManager;
+          import android.graphics.Typeface;
+          import android.graphics.drawable.GradientDrawable;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.provider.Settings;
+          import android.view.Gravity;
+          import android.widget.Button;
+          import android.widget.LinearLayout;
+          import android.widget.ScrollView;
+          import android.widget.TextView;
+          import android.widget.Toast;
+          import java.util.ArrayList;
+
+          public class MainActivity extends Activity {
+              static final int INK = 0xFF2A1B4D;
+              static final int PINK = 0xFFFF7FB0;
+              static final int LAV = 0xFFA77BE6;
+              static final int CREAM = 0xFFFFF3F8;
+
+              TextView status;
+
+              @Override
+              protected void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  ScrollView sv = new ScrollView(this);
+                  sv.setBackgroundColor(0xFFFFE3EF);
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  int p = dp(20);
+                  root.setPadding(p, dp(40), p, p);
+                  sv.addView(root);
+
+                  TextView title = text("Shizan play", 30, INK, true);
+                  TextView sub = text("Layar mengambang + pemutar musik untuk menemani main game.", 14, 0xFF7A5C99, false);
+                  status = text("", 14, INK, false);
+                  status.setPadding(dp(14), dp(12), dp(14), dp(12));
+                  status.setBackground(round(CREAM, 18, INK, 2));
+
+                  Button b1 = button("1. Izinkan tampil di atas aplikasi lain", LAV);
+                  b1.setOnClickListener(v -> openOverlaySettings());
+                  Button b2 = button("2. Izinkan akses musik & notifikasi", LAV);
+                  b2.setOnClickListener(v -> requestPerms());
+                  Button start = button("\u25B6  Mulai layar mengambang", PINK);
+                  start.setOnClickListener(v -> startFloat());
+                  Button stop = button("\u25A0  Hentikan", 0xFFFFB6D3);
+                  stop.setOnClickListener(v -> {
+                      stopService(new Intent(this, FloatService.class));
+                      Toast.makeText(this, "Layar mengambang dihentikan", Toast.LENGTH_SHORT).show();
+                  });
+
+                  root.addView(title);
+                  root.addView(sub, margin(4, 0, 18));
+                  root.addView(status, margin(0, 0, 14));
+                  root.addView(b1, margin(0, 0, 10));
+                  root.addView(b2, margin(0, 0, 10));
+                  root.addView(start, margin(8, 0, 10));
+                  root.addView(stop, margin(0, 0, 10));
+                  TextView tip = text("Tips: setelah menekan Mulai, buka game kamu. Ketuk bubble \uD83E\uDD8A untuk membuka pemutar, seret untuk memindahkannya.", 13, 0xFF7A5C99, false);
+                  root.addView(tip, margin(10, 0, 0));
+                  setContentView(sv);
+              }
+
+              @Override
+              protected void onResume() {
+                  super.onResume();
+                  updateStatus();
+              }
+
+              int dp(int v) {
+                  return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
+              }
+
+              LinearLayout.LayoutParams margin(int t, int l, int bt) {
+                  LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                          LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                  lp.topMargin = dp(t);
+                  lp.leftMargin = dp(l);
+                  lp.bottomMargin = dp(bt);
+                  return lp;
+              }
+
+              TextView text(String s, int sp, int color, boolean bold) {
+                  TextView t = new TextView(this);
+                  t.setText(s);
+                  t.setTextSize(sp);
+                  t.setTextColor(color);
+                  if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+                  return t;
+              }
+
+              GradientDrawable round(int fill, int radius, int stroke, int strokeW) {
+                  GradientDrawable g = new GradientDrawable();
+                  g.setColor(fill);
+                  g.setCornerRadius(dp(radius));
+                  g.setStroke(dp(strokeW), stroke);
+                  return g;
+              }
+
+              Button button(String s, int color) {
+                  Button bt = new Button(this);
+                  bt.setText(s);
+                  bt.setAllCaps(false);
+                  bt.setTextSize(15);
+                  bt.setTextColor(INK);
+                  bt.setTypeface(Typeface.DEFAULT_BOLD);
+                  bt.setGravity(Gravity.CENTER);
+                  bt.setBackground(round(color, 22, INK, 2));
+                  return bt;
+              }
+
+              String audioPerm() {
+                  return Build.VERSION.SDK_INT >= 33
+                          ? Manifest.permission.READ_MEDIA_AUDIO
+                          : Manifest.permission.READ_EXTERNAL_STORAGE;
+              }
+
+              boolean hasAudio() {
+                  return checkSelfPermission(audioPerm()) == PackageManager.PERMISSION_GRANTED;
+              }
+
+              boolean hasNotif() {
+                  return Build.VERSION.SDK_INT < 33
+                          || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+              }
+
+              boolean canOverlay() {
+                  return Settings.canDrawOverlays(this);
+              }
+
+              void updateStatus() {
+                  status.setText((canOverlay() ? "\u2705" : "\u274C") + "  Tampil di atas aplikasi lain\n"
+                          + (hasAudio() ? "\u2705" : "\u274C") + "  Akses musik\n"
+                          + (hasNotif() ? "\u2705" : "\u274C") + "  Notifikasi");
+              }
+
+              void openOverlaySettings() {
+                  startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                          Uri.parse("package:" + getPackageName())));
+              }
+
+              void requestPerms() {
+                  ArrayList<String> need = new ArrayList<>();
+                  if (!hasAudio()) need.add(audioPerm());
+                  if (!hasNotif()) need.add(Manifest.permission.POST_NOTIFICATIONS);
+                  if (need.isEmpty()) {
+                      Toast.makeText(this, "Izin musik & notifikasi sudah diberikan", Toast.LENGTH_SHORT).show();
+                      return;
+                  }
+                  requestPermissions(need.toArray(new String[0]), 1);
+              }
+
+              @Override
+              public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+                  super.onRequestPermissionsResult(code, perms, results);
+                  updateStatus();
+              }
+
+              void startFloat() {
+                  if (!canOverlay()) {
+                      Toast.makeText(this, "Izinkan dulu: tampil di atas aplikasi lain", Toast.LENGTH_LONG).show();
+                      openOverlaySettings();
+                      return;
+                  }
+                  if (!hasAudio() || !hasNotif()) {
+                      Toast.makeText(this, "Izinkan akses musik dulu, lalu tekan Mulai lagi", Toast.LENGTH_LONG).show();
+                      requestPerms();
+                      return;
+                  }
+                  Intent i = new Intent(this, FloatService.class);
+                  if (Build.VERSION.SDK_INT >= 26) startForegroundService(i);
+                  else startService(i);
+                  Toast.makeText(this, "Layar mengambang aktif \uD83E\uDD8A  Buka game kamu!", Toast.LENGTH_LONG).show();
+                  finish();
+              }
+          }
+          __END_OF_FILE__
+
+          mkdir -p $(dirname src/main/java/com/shizan/foxplayer/FloatService.java)
+          cat > src/main/java/com/shizan/foxplayer/FloatService.java <<'__END_OF_FILE__'
+          package com.shizan.foxplayer;
+
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.app.Service;
+          import android.content.ContentUris;
+          import android.content.Intent;
+          import android.content.res.ColorStateList;
+          import android.database.Cursor;
+          import android.graphics.PixelFormat;
+          import android.graphics.Typeface;
+          import android.graphics.drawable.GradientDrawable;
+          import android.media.AudioAttributes;
+          import android.media.MediaPlayer;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Handler;
+          import android.os.IBinder;
+          import android.os.Looper;
+          import android.os.PowerManager;
+          import android.provider.MediaStore;
+          import android.provider.Settings;
+          import android.text.TextUtils;
+          import android.view.Gravity;
+          import android.view.MotionEvent;
+          import android.view.View;
+          import android.view.ViewConfiguration;
+          import android.view.ViewGroup;
+          import android.view.WindowManager;
+          import android.widget.ArrayAdapter;
+          import android.widget.LinearLayout;
+          import android.widget.ListView;
+          import android.widget.SeekBar;
+          import android.widget.TextView;
+          import android.widget.Toast;
+          import java.util.ArrayList;
+          import java.util.Random;
+
+          public class FloatService extends Service {
+              static final String CH = "fox_player";
+              static final String ACTION_STOP = "com.shizan.foxplayer.STOP";
+              static final int INK = 0xFF2A1B4D;
+              static final int PINK = 0xFFFF7FB0;
+              static final int CREAM = 0xFFFFF3F8;
+
+              static class Song {
+                  long id;
+                  String title;
+                  Uri uri;
+              }
+
+              WindowManager wm;
+              WindowManager.LayoutParams lp;
+              LinearLayout root, panel;
+              TextView bubble, titleView, playBtn, shuffleBtn;
+              SeekBar seek;
+              ListView list;
+              ArrayAdapter<String> adapter;
+
+              final ArrayList<Song> songs = new ArrayList<>();
+              final ArrayList<String> titles = new ArrayList<>();
+              final Handler h = new Handler(Looper.getMainLooper());
+              final Random rnd = new Random();
+
+              MediaPlayer mp;
+              boolean prepared = false;
+              boolean shuffle = false;
+              boolean panelOpen = false;
+              boolean seeking = false;
+              int index = -1;
+              int errorCount = 0;
+
+              final Runnable ticker = new Runnable() {
+                  @Override
+                  public void run() {
+                      tick();
+                      h.postDelayed(this, 500);
+                  }
+              };
+
+              @Override
+              public IBinder onBind(Intent intent) {
+                  return null;
+              }
+
+              @Override
+              public void onCreate() {
+                  super.onCreate();
+                  createChannel();
+                  startForeground(1, buildNotif("Layar mengambang aktif"));
+                  if (!Settings.canDrawOverlays(this)) {
+                      Toast.makeText(this, "Izin 'tampil di atas aplikasi lain' belum diberikan", Toast.LENGTH_LONG).show();
+                      stopSelf();
+                      return;
+                  }
+                  buildOverlay();
+                  loadSongs();
+              }
+
+              @Override
+              public int onStartCommand(Intent intent, int flags, int startId) {
+                  if (intent != null && ACTION_STOP.equals(intent.getAction())) {
+                      stopSelf();
+                  }
+                  return START_NOT_STICKY;
+              }
+
+              @Override
+              public void onDestroy() {
+                  h.removeCallbacksAndMessages(null);
+                  try {
+                      if (root != null && wm != null) wm.removeView(root);
+                  } catch (Exception ignored) {
+                  }
+                  if (mp != null) {
+                      try {
+                          mp.release();
+                      } catch (Exception ignored) {
+                      }
+                      mp = null;
+                  }
+                  super.onDestroy();
+              }
+
+              // ---------- notifikasi ----------
+              void createChannel() {
+                  if (Build.VERSION.SDK_INT >= 26) {
+                      NotificationManager nm = getSystemService(NotificationManager.class);
+                      nm.createNotificationChannel(new NotificationChannel(CH, "Shizan play", NotificationManager.IMPORTANCE_LOW));
+                  }
+              }
+
+              Notification buildNotif(String text) {
+                  PendingIntent open = PendingIntent.getActivity(this, 0,
+                          new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+                  Intent stop = new Intent(this, FloatService.class).setAction(ACTION_STOP);
+                  PendingIntent stopPi = PendingIntent.getService(this, 1, stop,
+                          PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+                  Notification.Builder nb = Build.VERSION.SDK_INT >= 26
+                          ? new Notification.Builder(this, CH)
+                          : new Notification.Builder(this);
+                  nb.setSmallIcon(android.R.drawable.ic_media_play)
+                          .setContentTitle("Shizan play")
+                          .setContentText(text)
+                          .setContentIntent(open)
+                          .setOngoing(true)
+                          .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Tutup", stopPi);
+                  return nb.build();
+              }
+
+              // ---------- overlay ----------
+              int dp(int v) {
+                  return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
+              }
+
+              GradientDrawable shape(int fill, int radiusDp, int stroke, int strokeDp, boolean oval) {
+                  GradientDrawable g = new GradientDrawable();
+                  g.setShape(oval ? GradientDrawable.OVAL : GradientDrawable.RECTANGLE);
+                  g.setColor(fill);
+                  if (!oval) g.setCornerRadius(dp(radiusDp));
+                  g.setStroke(dp(strokeDp), stroke);
+                  return g;
+              }
+
+              TextView ctl(String s, View.OnClickListener l) {
+                  TextView t = new TextView(this);
+                  t.setText(s);
+                  t.setTextSize(20);
+                  t.setTextColor(INK);
+                  t.setGravity(Gravity.CENTER);
+                  t.setOnClickListener(l);
+                  return t;
+              }
+
+              void buildOverlay() {
+                  wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+                  int type = Build.VERSION.SDK_INT >= 26
+                          ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                          : WindowManager.LayoutParams.TYPE_PHONE;
+                  lp = new WindowManager.LayoutParams(
+                          WindowManager.LayoutParams.WRAP_CONTENT,
+                          WindowManager.LayoutParams.WRAP_CONTENT,
+                          type,
+                          WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                                  | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                                  | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                          PixelFormat.TRANSLUCENT);
+                  lp.gravity = Gravity.TOP | Gravity.START;
+                  lp.x = dp(10);
+                  lp.y = dp(140);
+
+                  root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setAlpha(0.93f);
+
+                  bubble = new TextView(this);
+                  bubble.setText("\uD83E\uDD8A");
+                  bubble.setTextSize(24);
+                  bubble.setGravity(Gravity.CENTER);
+                  bubble.setBackground(shape(0xFFFFB6D3, 0, INK, 2, true));
+                  root.addView(bubble, new LinearLayout.LayoutParams(dp(52), dp(52)));
+
+                  panel = new LinearLayout(this);
+                  panel.setOrientation(LinearLayout.VERTICAL);
+                  panel.setPadding(dp(10), dp(10), dp(10), dp(10));
+                  panel.setBackground(shape(CREAM, 20, INK, 2, false));
+                  panel.setVisibility(View.GONE);
+
+                  titleView = new TextView(this);
+                  titleView.setText("Memuat lagu...");
+                  titleView.setTextSize(14);
+                  titleView.setTextColor(INK);
+                  titleView.setTypeface(Typeface.DEFAULT_BOLD);
+                  titleView.setSingleLine(true);
+                  titleView.setEllipsize(TextUtils.TruncateAt.END);
+                  panel.addView(titleView);
+
+                  seek = new SeekBar(this);
+                  seek.setProgressTintList(ColorStateList.valueOf(PINK));
+                  seek.setThumbTintList(ColorStateList.valueOf(PINK));
+                  seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                      @Override
+                      public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
+                      }
+
+                      @Override
+                      public void onStartTrackingTouch(SeekBar s) {
+                          seeking = true;
+                      }
+
+                      @Override
+                      public void onStopTrackingTouch(SeekBar s) {
+                          seeking = false;
+                          try {
+                              if (mp != null && prepared) mp.seekTo(s.getProgress());
+                          } catch (Exception ignored) {
+                          }
+                      }
+                  });
+                  panel.addView(seek);
+
+                  LinearLayout row = new LinearLayout(this);
+                  row.setOrientation(LinearLayout.HORIZONTAL);
+                  row.setGravity(Gravity.CENTER);
+                  shuffleBtn = ctl("\uD83D\uDD00", v -> toggleShuffle());
+                  shuffleBtn.setAlpha(0.4f);
+                  playBtn = ctl("\u25B6", v -> toggle());
+                  row.addView(shuffleBtn, new LinearLayout.LayoutParams(0, dp(40), 1f));
+                  row.addView(ctl("\u23EE", v -> prev()), new LinearLayout.LayoutParams(0, dp(40), 1f));
+                  row.addView(playBtn, new LinearLayout.LayoutParams(0, dp(40), 1f));
+                  row.addView(ctl("\u23ED", v -> next()), new LinearLayout.LayoutParams(0, dp(40), 1f));
+                  row.addView(ctl("\u2715", v -> stopSelf()), new LinearLayout.LayoutParams(0, dp(40), 1f));
+                  panel.addView(row);
+
+                  adapter = new ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, titles) {
+                      @Override
+                      public View getView(int pos, View cv, ViewGroup parent) {
+                          TextView t = (TextView) super.getView(pos, cv, parent);
+                          t.setTextColor(pos == index ? 0xFFDB4A85 : INK);
+                          t.setTextSize(13);
+                          t.setSingleLine(true);
+                          t.setEllipsize(TextUtils.TruncateAt.END);
+                          t.setTypeface(pos == index ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+                          return t;
+                      }
+                  };
+                  list = new ListView(this);
+                  list.setAdapter(adapter);
+                  list.setOnItemClickListener((p, v, pos, id) -> playIndex(pos));
+                  panel.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(150)));
+
+                  LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(dp(250), ViewGroup.LayoutParams.WRAP_CONTENT);
+                  plp.topMargin = dp(6);
+                  root.addView(panel, plp);
+
+                  final int slop = ViewConfiguration.get(this).getScaledTouchSlop();
+                  bubble.setOnTouchListener(new View.OnTouchListener() {
+                      int ix, iy;
+                      float tx, ty;
+                      boolean drag;
+
+                      @Override
+                      public boolean onTouch(View v, MotionEvent e) {
+                          switch (e.getActionMasked()) {
+                              case MotionEvent.ACTION_DOWN: {
+                                  ix = lp.x;
+                                  iy = lp.y;
+                                  tx = e.getRawX();
+                                  ty = e.getRawY();
+                                  drag = false;
+                                  return true;
+                              }
+                              case MotionEvent.ACTION_MOVE: {
+                                  float dx = e.getRawX() - tx;
+                                  float dy = e.getRawY() - ty;
+                                  if (!drag && Math.abs(dx) + Math.abs(dy) > slop) drag = true;
+                                  if (drag) {
+                                      lp.x = Math.max(0, ix + (int) dx);
+                                      lp.y = Math.max(0, iy + (int) dy);
+                                      try {
+                                          wm.updateViewLayout(root, lp);
+                                      } catch (Exception ignored) {
+                                      }
+                                  }
+                                  return true;
+                              }
+                              case MotionEvent.ACTION_UP: {
+                                  if (!drag) togglePanel();
+                                  return true;
+                              }
+                              default:
+                                  return false;
+                          }
+                      }
+                  });
+
+                  try {
+                      wm.addView(root, lp);
+                  } catch (Exception ex) {
+                      Toast.makeText(this, "Gagal menampilkan layar mengambang", Toast.LENGTH_LONG).show();
+                      stopSelf();
+                  }
+              }
+
+              void togglePanel() {
+                  panelOpen = !panelOpen;
+                  panel.setVisibility(panelOpen ? View.VISIBLE : View.GONE);
+                  h.removeCallbacks(ticker);
+                  if (panelOpen) h.post(ticker);
+              }
+
+              void tick() {
+                  if (seeking || mp == null || !prepared) return;
+                  try {
+                      seek.setMax(mp.getDuration());
+                      seek.setProgress(mp.getCurrentPosition());
+                  } catch (Exception ignored) {
+                  }
+              }
+
+              // ---------- daftar lagu ----------
+              void loadSongs() {
+                  new Thread(() -> {
+                      ArrayList<Song> res = new ArrayList<>();
+                      Cursor c = null;
+                      try {
+                          c = getContentResolver().query(
+                                  MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                                  new String[]{MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST},
+                                  MediaStore.Audio.Media.IS_MUSIC + " != 0 AND " + MediaStore.Audio.Media.DURATION + " > 20000",
+                                  null,
+                                  MediaStore.Audio.Media.TITLE + " COLLATE NOCASE ASC");
+                          if (c != null) {
+                              while (c.moveToNext()) {
+                                  Song s = new Song();
+                                  s.id = c.getLong(0);
+                                  s.title = c.getString(1);
+                                  String artist = c.getString(2);
+                                  if (artist != null && !artist.equals("<unknown>")) s.title = s.title + " - " + artist;
+                                  s.uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, s.id);
+                                  res.add(s);
+                              }
+                          }
+                      } catch (Exception ignored) {
+                      } finally {
+                          if (c != null) c.close();
+                      }
+                      h.post(() -> {
+                          songs.clear();
+                          songs.addAll(res);
+                          titles.clear();
+                          for (Song s : songs) titles.add(s.title);
+                          adapter.notifyDataSetChanged();
+                          titleView.setText(songs.isEmpty()
+                                  ? "Tidak ada lagu / izin musik belum diberikan"
+                                  : songs.size() + " lagu - pilih satu");
+                      });
+                  }).start();
+              }
+
+              // ---------- pemutar ----------
+              void playIndex(int i) {
+                  if (songs.isEmpty()) return;
+                  index = ((i % songs.size()) + songs.size()) % songs.size();
+                  try {
+                      if (mp == null) {
+                          mp = new MediaPlayer();
+                          mp.setOnPreparedListener(m -> {
+                              prepared = true;
+                              errorCount = 0;
+                              m.start();
+                              refreshUi();
+                          });
+                          mp.setOnCompletionListener(m -> next());
+                          mp.setOnErrorListener((m, what, extra) -> {
+                              prepared = false;
+                              errorCount++;
+                              if (errorCount <= songs.size()) h.post(this::next);
+                              return true;
+                          });
+                      }
+                      prepared = false;
+                      mp.reset();
+                      mp.setWakeMode(getApplicationContext(), PowerManager.PARTIAL_WAKE_LOCK);
+                      mp.setAudioAttributes(new AudioAttributes.Builder()
+                              .setUsage(AudioAttributes.USAGE_MEDIA)
+                              .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                              .build());
+                      mp.setDataSource(getApplicationContext(), songs.get(index).uri);
+                      mp.prepareAsync();
+                  } catch (Exception e) {
+                      Toast.makeText(this, "Gagal memutar lagu ini", Toast.LENGTH_SHORT).show();
+                  }
+                  refreshUi();
+              }
+
+              void next() {
+                  if (songs.isEmpty()) return;
+                  if (shuffle && songs.size() > 1) {
+                      int n;
+                      do {
+                          n = rnd.nextInt(songs.size());
+                      } while (n == index);
+                      playIndex(n);
+                  } else {
+                      playIndex(index + 1);
+                  }
+              }
+
+              void prev() {
+                  if (songs.isEmpty()) return;
+                  try {
+                      if (mp != null && prepared && mp.getCurrentPosition() > 3000) {
+                          mp.seekTo(0);
+                          return;
+                      }
+                  } catch (Exception ignored) {
+                  }
+                  playIndex(index - 1);
+              }
+
+              void toggle() {
+                  if (mp == null || index < 0) {
+                      if (songs.isEmpty()) {
+                          Toast.makeText(this, "Belum ada lagu", Toast.LENGTH_SHORT).show();
+                          return;
+                      }
+                      playIndex(shuffle ? rnd.nextInt(songs.size()) : 0);
+                      return;
+                  }
+                  try {
+                      if (mp.isPlaying()) mp.pause();
+                      else if (prepared) mp.start();
+                  } catch (Exception ignored) {
+                  }
+                  refreshUi();
+              }
+
+              void toggleShuffle() {
+                  shuffle = !shuffle;
+                  shuffleBtn.setAlpha(shuffle ? 1f : 0.4f);
+              }
+
+              void refreshUi() {
+                  boolean playing = false;
+                  try {
+                      playing = mp != null && prepared && mp.isPlaying();
+                  } catch (Exception ignored) {
+                  }
+                  playBtn.setText(playing ? "\u23F8" : "\u25B6");
+                  if (index >= 0 && index < songs.size()) {
+                      String t = songs.get(index).title;
+                      titleView.setText(t);
+                      NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                      nm.notify(1, buildNotif(t));
+                  }
+                  adapter.notifyDataSetChanged();
+              }
+          }
+          __END_OF_FILE__
+
+          mkdir -p src/main/res/drawable-nodpi
+          base64 -d > src/main/res/drawable-nodpi/shizan_icon.webp <<'__B64__'
+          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
+          FTAuU34AAA==
+          __B64__
+
+      - name: Build APK
+        run: gradle assembleDebug --no-daemon
+      - name: Siapkan file APK
+        run: cp build/outputs/apk/debug/*.apk ShizanPlay.apk
+      - name: Terbitkan ke Releases (unduh langsung .apk)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "apk-${{ github.run_number }}" ShizanPlay.apk --repo "${{ github.repository }}" --title "Shizan play APK #${{ github.run_number }}" --notes "Unduh ShizanPlay.apk lalu install."
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ShizanPlay-apk
+          path: ShizanPlay.apk
