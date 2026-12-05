@@ -959,3 +959,15 @@ jobs:
         with:
           name: ShizanPlay-apk
           path: ShizanPlay.apk
+          
+name: Build Shizan play APK
+
+'on':
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
